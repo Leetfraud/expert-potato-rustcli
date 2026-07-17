@@ -11,6 +11,25 @@ struct Note{
     content: String,
 }
 
+// Resolves to the repo root regardless of the current working directory:
+// the exe lives at <repo_root>/target/{debug,release}/cli_app.exe, so
+// popping the filename plus two parent dirs lands back at the repo root.
+fn repo_root() -> std::path::PathBuf {
+    let mut path = env::current_exe().expect("Failed to locate current executable");
+    path.pop(); // drop exe filename -> target/{debug,release}
+    path.pop(); // -> target
+    path.pop(); // -> repo root
+    path
+}
+
+fn notes_path() -> std::path::PathBuf {
+    repo_root().join("notes.json")
+}
+
+fn notes_html_path() -> std::path::PathBuf {
+    repo_root().join("notes.html")
+}
+
 
 
 
@@ -75,7 +94,7 @@ fn main() {
     };
 
     // 5. Read the existing notes
-    let mut notes: Vec<Note> = match std::fs::read_to_string("notes.json") {
+    let mut notes: Vec<Note> = match std::fs::read_to_string(notes_path()) {
         Ok(data) => serde_json::from_str(&data).unwrap_or_else(|_| Vec::new()),
         Err(_) => Vec::new(),
     };
@@ -83,7 +102,7 @@ fn main() {
     // 6. Add the new note and save
     notes.push(new_note);
     let json = serde_json::to_string_pretty(&notes).expect("Failed to serialize");
-    std::fs::write("notes.json", json).expect("Failed to write file");
+    std::fs::write(notes_path(), json).expect("Failed to write file");
 
     println!("✅ Note added to JSON database!");
 }
@@ -91,7 +110,7 @@ fn main() {
     fn list_notes() {
             
             // Read the whole file and print it
-            let content = std::fs::read_to_string("notes.json")
+            let content = std::fs::read_to_string(notes_path())
                 .unwrap_or_else(|_| "[]".to_string());
             
             let notes: Vec<Note> = match serde_json::from_str(&content) {
@@ -140,7 +159,7 @@ fn main() {
     };
 
     // 2. Read the current notes
-    let content = std::fs::read_to_string("notes.json").unwrap_or_default();
+    let content = std::fs::read_to_string(notes_path()).unwrap_or_default();
     let mut notes: Vec<Note> = serde_json::from_str(&content).unwrap_or_default();
 
     // 3. Safety Check: Is the number within the list?
@@ -156,7 +175,7 @@ fn main() {
 
     // 5. Save back to file with clean newlines
     let json = serde_json::to_string_pretty(&notes).expect("Failed to serialize");
-        std::fs::write("notes.json", json).expect("Failed to write file");
+        std::fs::write(notes_path(), json).expect("Failed to write file");
         
         println!("🗑️  Note: \"{}\" deleted successfully.", removed.content.red());
     } else {
@@ -167,7 +186,7 @@ fn main() {
 
 
     fn clear_notes() {
-            match std::fs::remove_file("notes.json") {
+            match std::fs::remove_file(notes_path()) {
                 Ok(_) => println!("✅ All notes cleared!"),
                 Err(_) => println!("clearance failed"),
             }
@@ -182,7 +201,7 @@ fn main() {
     let target = &args[2];
 
     // Read the file. If it doesn't exist, stop here.
-    let data = std::fs::read_to_string("notes.json").unwrap_or_else(|_| "[]".to_string());
+    let data = std::fs::read_to_string(notes_path()).unwrap_or_else(|_| "[]".to_string());
 let notes: Vec<Note> = serde_json::from_str(&data).unwrap_or_default();
     
     println!("Searching for: '{}'...", target);   
@@ -201,7 +220,7 @@ for note in notes {
     
 
 fn export_notes() {
-    let content = std::fs::read_to_string("notes.json").unwrap_or_default();
+    let content = std::fs::read_to_string(notes_path()).unwrap_or_default();
     let notes: Vec<Note> = serde_json::from_str(&content).unwrap_or_default();
     if notes.is_empty(){
         println!("No notes found to export.");
@@ -225,7 +244,7 @@ fn export_notes() {
 
     html.push_str("</ul></div></body></html>");
 
-    std::fs::write("notes.html", &html).expect("Failed to write HTML file");
+    std::fs::write(notes_html_path(), &html).expect("Failed to write HTML file");
     println!("✅ Exported {} notes to notes.html", count);
 }
     
